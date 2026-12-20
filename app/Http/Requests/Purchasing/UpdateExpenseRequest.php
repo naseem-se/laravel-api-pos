@@ -15,7 +15,7 @@ class UpdateExpenseRequest extends StoreExpenseRequest
             'payment_method' => ['sometimes', 'required', 'in:cash,bank_transfer,card,other'],
             'reference' => ['sometimes', 'nullable', 'string', 'max:150'],
             'expense_date' => ['sometimes', 'required', 'date'],
-            'is_recurring' => ['sometimes', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:255'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
     }

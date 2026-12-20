@@ -19,8 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
+        then: fn () => require __DIR__.'/../routes/web.php', // without sessions, which nothing here uses
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->api(prepend: [
@@ -33,14 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
 
         $middleware->throttleApi();
-
-        $middleware->alias([
-            'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
-            'tenant' => \App\Http\Middleware\SetTenantFromUser::class,
-            'subscription' => \App\Http\Middleware\EnsureSubscriptionActive::class,
-        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Answers to people ("already paid", "not enough stock"), not faults of the app.
+        $exceptions->dontReport(ApiException::class);
+
         $exceptions->render(function (ApiException $e, Request $request) {
             return response()->json([
                 'success' => false,
@@ -77,8 +74,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ], 404);
         });
 
-        // Catches abort(403, '...') / abort(402, '...') calls (used by
-        // EnsureSubscriptionActive) and any other generic HTTP
+        // Catches abort() calls and any other generic HTTP
         // exception, ensuring they ALWAYS come back as consistent
         // { success, message } JSON rather than occasionally falling
         // through to Laravel's default (differently-shaped) handling.

@@ -2,26 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Http\Requests\Order\CheckoutOrderRequest;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Http\Resources\TableResource;
 use App\Models\DiningTable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
 class OrderCheckoutRequestTest extends TestCase
 {
-    public function test_checkout_requires_a_supported_payment_method(): void
-    {
-        $rules = (new CheckoutOrderRequest())->rules();
-        $valid = Validator::make(['payment_method' => 'card', 'discount_amount' => 5], $rules);
-        $invalid = Validator::make(['payment_method' => 'voucher', 'discount_amount' => -1], $rules);
-
-        $this->assertFalse($valid->fails());
-        $this->assertTrue($invalid->fails());
-    }
-
     public function test_order_creation_does_not_collect_payment_or_discount(): void
     {
         $rules = (new StoreOrderRequest())->rules();

@@ -8,11 +8,8 @@
     "require": {
         "php": "^8.2",
         "laravel/framework": "^12.0",
-        "laravel/reverb": "^1.11",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
-        "pusher/pusher-php-server": "^7.3",
-        "simplesoftwareio/simple-qrcode": "^4.2",
         "spatie/laravel-permission": "^8.3"
     },
     "require-dev": {

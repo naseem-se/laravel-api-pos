@@ -7,7 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItemModifier extends Model
 {
-    protected $fillable = ['order_item_id', 'group_name', 'option_name', 'price_delta', 'pricing_mode'];
+    protected $fillable = [
+        'group_id', 'option_id','order_item_id', 'group_name', 'option_name', 'price_delta', 'pricing_mode'];
 
     protected function casts(): array
     {

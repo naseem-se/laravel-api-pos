@@ -21,6 +21,9 @@ class UpdateTableRequest extends FormRequest
             'table_number' => ['sometimes', 'required', 'string', 'max:50'],
             'capacity' => ['nullable', 'integer', 'min:1'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'area' => ['nullable', 'string', 'max:60'],
+            'pos_x' => ['nullable', 'required_with:pos_y', 'integer', 'between:0,11'],
+            'pos_y' => ['nullable', 'required_with:pos_x', 'integer', 'between:0,7'],
         ];
     }
 }

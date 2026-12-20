@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Menu\BulkPriceRequest;
 use App\Http\Requests\Menu\StoreMenuItemRequest;
 use App\Http\Requests\Menu\UpdateMenuItemRequest;
 use App\Http\Resources\MenuItemResource;
@@ -48,6 +49,28 @@ class MenuItemController extends Controller
         $item = $this->menuService->toggleAvailability($menuItem, $request->boolean('is_available'));
 
         return $this->success(new MenuItemResource($item));
+    }
+
+    public function bulkAvailability(Request $request)
+    {
+        $data = $request->validate([
+            'item_ids' => ['required', 'array', 'max:1000'],
+            'item_ids.*' => ['integer', 'distinct'],
+            'is_available' => ['required', 'boolean'],
+        ]);
+
+        return $this->success(['changed' => $this->menuService->bulkAvailability($data['item_ids'], $request->boolean('is_available'))]);
+    }
+
+    public function bulkPrices(BulkPriceRequest $request)
+    {
+        return $this->success($this->menuService->bulkPrices(
+            $request->validated('item_ids'),
+            $request->validated('type'),
+            (float) $request->validated('value'),
+            $request->validated('round_to'),
+            $request->validated('confirmation'),
+        ));
     }
 
     public function destroy(MenuItem $menuItem)

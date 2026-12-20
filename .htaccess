@@ -1,0 +1,9 @@
+# Only the folder public may be reached from outside. If the web address points at this folder by mistake,
+# every request still goes to public, so .env, backups and logs cannot be downloaded.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

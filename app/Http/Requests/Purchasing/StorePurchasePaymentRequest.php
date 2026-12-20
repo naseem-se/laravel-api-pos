@@ -12,10 +12,13 @@ class StorePurchasePaymentRequest extends FormRequest
     {
         return [
             'amount' => ['required', 'numeric', 'gt:0'],
-            'method' => ['required', 'in:cash,bank_transfer,card,other'],
+            'method' => ['required', 'in:cash,bank_transfer,card,other,supplier_credit'],
+            // Money the supplier gave back, or a payment entered wrongly.
+            'is_refund' => ['nullable', 'boolean'],
             'reference' => ['nullable', 'string', 'max:150'],
             'paid_at' => ['required', 'date'],
-            'notes' => ['nullable', 'string', 'max:1000'],
+            'notes' => ['nullable', 'required_if_accepted:is_refund', 'string', 'max:1000'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ];
     }
 }

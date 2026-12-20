@@ -25,11 +25,4 @@ class RestaurantSettingsController extends Controller
 
         return $this->success(new RestaurantResource($restaurant));
     }
-
-    public function toggleStatus()
-    {
-        $restaurant = $this->settingsService->toggleStatus();
-
-        return $this->success(new RestaurantResource($restaurant));
-    }
 }

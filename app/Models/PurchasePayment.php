@@ -2,17 +2,14 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PurchasePayment extends Model
 {
-    use BelongsToRestaurant;
-
     protected $fillable = [
-        'restaurant_id', 'purchase_id', 'created_by_user_id', 'amount',
-        'method', 'reference', 'paid_at', 'notes',
+        'purchase_id', 'created_by_user_id', 'amount',
+        'method', 'reference', 'paid_at', 'notes', 'idempotency_key',
     ];
 
     protected function casts(): array

@@ -21,6 +21,7 @@ class StoreTableRequest extends FormRequest
             'table_number' => ['required', 'string', 'max:50'],
             'capacity' => ['nullable', 'integer', 'min:1'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'area' => ['nullable', 'string', 'max:60'],
         ];
     }
 }

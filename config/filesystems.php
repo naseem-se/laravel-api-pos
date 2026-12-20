@@ -33,7 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false, // receipts go through the API, which checks who asks
             'throw' => false,
             'report' => false,
         ],

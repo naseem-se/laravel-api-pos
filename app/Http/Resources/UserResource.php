@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -14,7 +15,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'role' => $this->getRoleNames()->first(), // Spatie stores roles in a pivot table; flatten to the single role string the frontend expects
-            'restaurant_id' => $this->restaurant_id,
+            'permissions' => Permissions::of($this->resource),
             'branch' => $this->whenLoaded('branch', fn () => [
                 'id' => $this->branch->id,
                 'name' => $this->branch->name,

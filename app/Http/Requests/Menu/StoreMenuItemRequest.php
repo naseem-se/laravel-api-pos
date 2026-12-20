@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Menu;
 
+use App\Support\ServingTimes;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
 
@@ -31,20 +32,27 @@ class StoreMenuItemRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'price' => ['required', 'numeric', 'min:0'],
             'image_url' => ['nullable', 'string'],
+            'station_id' => ['nullable', 'integer', 'exists:stations,id'],
             'preparation_time_minutes' => ['nullable', 'integer', 'min:0'],
+            ...ServingTimes::rules(),
+
+            // Two dishes of one kind can be two rows, so each gets its own choices.
+            'combo_items' => ['nullable', 'array', 'max:20'],
+            'combo_items.*.id' => ['nullable', 'integer'],
+            'combo_items.*.menu_item_id' => ['required', 'integer'],
+            'combo_items.*.quantity' => ['required', 'integer', 'between:1,99'],
 
             'modifier_groups' => ['nullable', 'array'],
+            'modifier_groups.*.id' => ['nullable', 'integer'],
             'modifier_groups.*.name' => ['required_with:modifier_groups', 'string', 'max:255'],
             'modifier_groups.*.selection_type' => ['required_with:modifier_groups', 'in:single,multiple'],
             'modifier_groups.*.pricing_mode' => ['required_with:modifier_groups', 'in:additive,override'],
             'modifier_groups.*.is_required' => ['nullable', 'boolean'],
             'modifier_groups.*.options' => ['required_with:modifier_groups', 'array', 'min:1'],
+            'modifier_groups.*.options.*.id' => ['nullable', 'integer'],
             'modifier_groups.*.options.*.name' => ['required', 'string', 'max:255'],
             'modifier_groups.*.options.*.price_delta' => ['required', 'numeric'],
 
-            'recipe_items' => ['nullable', 'array'],
-            'recipe_items.*.inventory_item_id' => ['required_with:recipe_items', 'integer', 'exists:inventory_items,id'],
-            'recipe_items.*.quantity_consumed' => ['required_with:recipe_items', 'numeric', 'min:0.001'],
         ];
     }
 

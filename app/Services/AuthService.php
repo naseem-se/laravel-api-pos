@@ -3,55 +3,47 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
+use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\Restaurant;
-use App\Models\Plan;
 use App\Models\User;
-use App\Support\Tenant;
+use App\Support\Permissions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 
 class AuthService
 {
-    public function registerRestaurant(array $data): array
+    public function needsSetup(): bool
     {
-        return DB::transaction(function () use ($data) {
-            $plan = Plan::query()
-                ->where('is_active', true)
-                ->when($data['plan'] ?? null, fn ($query, $slug) => $query->where('slug', $slug))
-                ->orderBy('display_order')
-                ->orderBy('id')
-                ->first();
+        return ! User::exists();
+    }
 
-            if (! $plan) {
-                throw ApiException::badRequest('No active plans are available for registration.');
+    /** First run only: creates the restaurant, its location and the owner. */
+    public function setUp(array $data): array
+    {
+        // Locked, or two people submitting at once would both become owner.
+        return Cache::lock('first-setup', 30)->block(10, fn () => DB::transaction(function () use ($data) {
+            if (! $this->needsSetup()) {
+                throw ApiException::conflict('This restaurant is already set up. Sign in instead.');
             }
 
-            $restaurant = Restaurant::create([
-                'name' => $data['restaurant_name'],
-                'subscription_plan' => $plan->slug,
-                'subscription_status' => 'active',
-                'subscription_start_date' => now(),
-                'subscription_end_date' => now()->addDays(30),
-                'max_orders_per_month' => 200,
-            ]);
-
-            Tenant::set($restaurant->id);
+            $restaurant = Restaurant::current() ?? new Restaurant;
+            $restaurant->fill(['name' => $data['restaurant_name']])->save();
+            Branch::main();
+            Permissions::createRoles();
 
             $owner = User::create([
-                'restaurant_id' => $restaurant->id,
                 'name' => $data['owner_name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
+                'is_active' => true,
             ]);
-
             $owner->assignRole('owner');
 
-            $token = $owner->createToken('auth_token')->plainTextToken;
-
-            return ['token' => $token, 'user' => $owner, 'restaurant' => $restaurant];
-        });
+            return ['token' => $owner->createToken('auth_token')->plainTextToken, 'user' => $owner->load('branch')];
+        }));
     }
 
     public function login(string $email, string $password): array
@@ -60,17 +52,6 @@ class AuthService
 
         if (! $user || ! $user->is_active || ! Hash::check($password, $user->password)) {
             throw ApiException::unauthorized('Invalid credentials');
-        }
-
-        if (! $user->hasRole('superadmin')) {
-            $restaurant = Restaurant::allRestaurants()->find($user->restaurant_id);
-
-            if (! $restaurant || ! $restaurant->is_active) {
-                throw ApiException::forbidden('This restaurant account is suspended. Contact support.');
-            }
-            if (! $restaurant->isSubscriptionActive()) {
-                throw ApiException::paymentRequired('Your subscription has expired. Please contact support to renew.');
-            }
         }
 
         $user->update(['last_login_at' => now()]);
@@ -88,6 +69,8 @@ class AuthService
         }
 
         $user->update(['password' => $newPassword]); // 'hashed' cast rehashes automatically
+        $user->tokens()->whereKeyNot($user->currentAccessToken()->getKey())->delete();
+        AuditLog::record('password_changed', $user);
     }
 
     public function sendPasswordResetLink(string $email): void
@@ -101,6 +84,7 @@ class AuthService
             ['email' => $email, 'token' => $token, 'password' => $newPassword],
             function (User $user, string $password) {
                 $user->update(['password' => $password]);
+                $user->tokens()->delete();
             }
         );
 

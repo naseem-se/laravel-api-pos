@@ -2,16 +2,13 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Branch extends Model
 {
-    use BelongsToRestaurant;
-
     protected $fillable = [
-        'restaurant_id', 'name', 'address', 'phone', 'is_main_branch', 'is_active',
+        'name', 'address', 'phone', 'is_main_branch', 'is_active',
     ];
 
     protected function casts(): array
@@ -20,6 +17,14 @@ class Branch extends Model
             'is_main_branch' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    // The default location. Created on first need so a single restaurant
+    // never has to set one up.
+    public static function main(): self
+    {
+        return static::query()->orderByDesc('is_main_branch')->orderBy('id')->first()
+            ?? static::create(['name' => 'Main location', 'is_main_branch' => true]);
     }
 
     public function users(): HasMany

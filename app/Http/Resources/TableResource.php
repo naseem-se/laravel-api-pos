@@ -15,6 +15,15 @@ class TableResource extends JsonResource
             'table_number' => $this->table_number,
             'capacity' => $this->capacity,
             'status' => $this->status,
+            'reserved_for' => $this->reserved_for,
+            'area' => $this->area,
+            'pos_x' => $this->pos_x,
+            'pos_y' => $this->pos_y,
+            'qr_token' => $this->when($request->user()?->can('manage_tables') ?? false, $this->qr_token),
+            'joined_to' => $this->whenLoaded('joinedTo', fn () => $this->joinedTo ? [
+                'id' => $this->joinedTo->id,
+                'table_number' => $this->joinedTo->table_number,
+            ] : null),
             'branch' => $this->whenLoaded('branch', fn () => $this->branch ? [
                 'id' => $this->branch->id,
                 'name' => $this->branch->name,

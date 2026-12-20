@@ -22,6 +22,8 @@ class StorePurchaseRequest extends FormRequest
             'items.*.inventory_item_id' => ['required', 'integer', 'distinct', 'exists:inventory_items,id'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
             'items.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'items.*.unit' => ['nullable', 'string', 'max:30'],
+            'items.*.expires_on' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 

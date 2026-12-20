@@ -2,19 +2,17 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class DiningTable extends Model
 {
-    use BelongsToRestaurant;
-
     protected $table = 'tables';
 
     protected $fillable = [
-        'restaurant_id', 'branch_id', 'table_number', 'capacity', 'status',
+        'branch_id', 'table_number', 'capacity', 'status',
+        'reserved_for', 'area', 'pos_x', 'pos_y', 'joined_to_id',
     ];
 
     protected static function boot(): void
@@ -32,14 +30,15 @@ class DiningTable extends Model
     {
         do {
             $token = bin2hex(random_bytes(16));
-        } while (static::allRestaurants()->where('qr_token', $token)->exists());
+        } while (static::withoutGlobalScopes()->where('qr_token', $token)->exists());
 
         return $token;
     }
 
-    public function regenerateQrToken(): void
+    /** The table whose orders and bill this one shares. */
+    public function joinedTo(): BelongsTo
     {
-        $this->update(['qr_token' => static::generateUniqueToken()]);
+        return $this->belongsTo(DiningTable::class, 'joined_to_id');
     }
 
     public function branch(): BelongsTo

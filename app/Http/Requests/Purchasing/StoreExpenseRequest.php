@@ -19,7 +19,6 @@ class StoreExpenseRequest extends FormRequest
             'payment_method' => ['required', 'in:cash,bank_transfer,card,other'],
             'reference' => ['nullable', 'string', 'max:150'],
             'expense_date' => ['required', 'date'],
-            'is_recurring' => ['nullable', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

@@ -2,17 +2,14 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InventoryTransaction extends Model
 {
-    use BelongsToRestaurant;
-
     protected $fillable = [
-        'restaurant_id', 'inventory_item_id', 'branch_id', 'type',
-        'quantity_change', 'unit_cost', 'balance_after', 'reference_type',
+        'inventory_item_id', 'branch_id', 'type', 'reason',
+        'quantity_change', 'unit_cost', 'balance_after', 'expires_on', 'quantity_left', 'reference_type',
         'reference_id', 'notes', 'created_by_user_id',
     ];
 
@@ -22,6 +19,8 @@ class InventoryTransaction extends Model
             'quantity_change' => 'decimal:4',
             'unit_cost' => 'decimal:4',
             'balance_after' => 'decimal:4',
+            'expires_on' => 'date:Y-m-d',
+            'quantity_left' => 'decimal:4',
         ];
     }
 

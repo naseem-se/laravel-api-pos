@@ -6,10 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Http\Requests\Auth\RegisterRestaurantRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
-use App\Http\Resources\RestaurantResource;
+use App\Http\Requests\Auth\SetupRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Restaurant;
+use App\Models\User;
 use App\Services\AuthService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
@@ -20,15 +21,16 @@ class AuthController extends Controller
 
     public function __construct(protected AuthService $authService) {}
 
-    public function registerRestaurant(RegisterRestaurantRequest $request)
+    public function setupStatus()
     {
-        $result = $this->authService->registerRestaurant($request->validated());
+        return $this->success(['needed' => $this->authService->needsSetup()]);
+    }
 
-        return $this->success([
-            'token' => $result['token'],
-            'user' => new UserResource($result['user']),
-            'restaurant' => new RestaurantResource($result['restaurant']),
-        ], 201);
+    public function setUp(SetupRequest $request)
+    {
+        $result = $this->authService->setUp($request->validated());
+
+        return $this->success(['token' => $result['token'], ...$this->session($result['user'])], 201);
     }
 
     public function login(LoginRequest $request)
@@ -37,7 +39,7 @@ class AuthController extends Controller
 
         return $this->success([
             'token' => $result['token'],
-            'user' => new UserResource($result['user']),
+            ...$this->session($result['user']),
         ]);
     }
 
@@ -50,9 +52,13 @@ class AuthController extends Controller
 
     public function me(Request $request)
     {
-        return $this->success([
-            'user' => new UserResource($request->user()->load('branch')),
-        ]);
+        return $this->success($this->session($request->user()->load('branch')));
+    }
+
+    /** The currency comes along so that the first price on screen is already right. */
+    private function session(User $user): array
+    {
+        return ['user' => new UserResource($user), 'currency' => Restaurant::current()->settings['currency'] ?? 'PKR'];
     }
 
     public function changePassword(ChangePasswordRequest $request)

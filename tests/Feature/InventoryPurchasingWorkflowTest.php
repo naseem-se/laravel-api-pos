@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\ExpenseService;
 use App\Services\InventoryService;
 use App\Services\PurchasingService;
-use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -27,10 +26,8 @@ class InventoryPurchasingWorkflowTest extends TestCase
     {
         parent::setUp();
 
-        $this->restaurant = Restaurant::create(['name' => 'Test Cafe', 'slug' => 'test-cafe']);
-        Tenant::set($this->restaurant->id);
+        $this->restaurant = Restaurant::create(['name' => 'Test Cafe']);
         $this->user = User::create([
-            'restaurant_id' => $this->restaurant->id,
             'name' => 'Test Owner',
             'email' => 'owner@example.test',
             'password' => 'password',
@@ -40,7 +37,6 @@ class InventoryPurchasingWorkflowTest extends TestCase
 
     protected function tearDown(): void
     {
-        Tenant::clear();
         parent::tearDown();
     }
 
@@ -149,7 +145,7 @@ class InventoryPurchasingWorkflowTest extends TestCase
         ], $this->user);
 
         $this->assertSame(2500.0, (float) $expenses->summary()['total_amount']);
-        $expenses->void($expense, $this->user);
+        $expenses->void($expense, $this->user, 'Entered twice');
 
         $this->assertSame(0.0, (float) $expenses->summary()['total_amount']);
         $this->assertDatabaseHas('expenses', ['id' => $expense->id, 'is_void' => true]);

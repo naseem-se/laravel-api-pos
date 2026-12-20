@@ -1,59 +1,21 @@
 <?php
 
-// namespace App\Services;
-
-// use App\Models\DiningTable;
-// use App\Models\Order;
-// use Illuminate\Support\Carbon;
-
-// class DashboardService
-// {
-//     public function stats(): array
-//     {
-//         $startOfDay = Carbon::today();
-
-//         $todaysOrderCount = Order::where('created_at', '>=', $startOfDay)->count();
-
-//         $todaysRevenue = Order::where('created_at', '>=', $startOfDay)
-//             ->where('status', 'completed')
-//             ->sum('total_amount');
-
-//         $activeTablesCount = DiningTable::where('status', 'occupied')->count();
-
-//         $recentOrders = Order::orderByDesc('created_at')
-//             ->limit(5)
-//             ->get(['id', 'order_number', 'order_type', 'status', 'total_amount', 'created_at']);
-
-//         return [
-//             'todays_order_count' => $todaysOrderCount,
-//             'todays_revenue' => (float) $todaysRevenue,
-//             'active_tables_count' => $activeTablesCount,
-//             'low_stock_items' => null,
-//             'recent_orders' => $recentOrders,
-//         ];
-//     }
-// }
-
-
 namespace App\Services;
 
 use App\Models\DiningTable;
+use App\Models\InventoryItem;
 use App\Models\Order;
 use App\Models\User;
-use App\Support\Tenant;
+use App\Support\BusinessTime;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardService
 {
-    /**
-     * Roles that are restricted to their assigned branch.
-     */
-    private const BRANCH_ROLES = [
-        'cashier',
-        'kitchen',
-    ];
+    private function branchLimit(User $user): ?int
+    {
+        return $user->hasRole('owner') ? null : $user->branch_id;
+    }
 
     /**
      * Get dashboard statistics for the authenticated user.
@@ -61,14 +23,13 @@ class DashboardService
      * Owner:
      * - Can see all branches belonging to the restaurant.
      *
-     * Cashier / Kitchen:
-     * - Can only see their assigned branch.
+     * Everyone else:
+     * - Can only see their assigned branch, or everything if none is assigned.
      */
     public function stats(): array
     {
         $user = Auth::user();
-        $restaurantId = Tenant::id();
-        $startOfDay = Carbon::today();
+        $startOfDay = BusinessTime::startOfDay();
 
         /*
         |--------------------------------------------------------------------------
@@ -76,9 +37,9 @@ class DashboardService
         |--------------------------------------------------------------------------
         */
 
-        $ordersQuery = $this->scopedOrders($user, $restaurantId);
+        $ordersQuery = $this->scopedOrders($user);
 
-        $tablesQuery = $this->scopedTables($user, $restaurantId);
+        $tablesQuery = $this->scopedTables($user);
 
         /*
         |--------------------------------------------------------------------------
@@ -92,24 +53,12 @@ class DashboardService
         $todaysOrderCount = (clone $todaysOrdersQuery)
             ->count();
 
-        $todaysRevenue = (clone $todaysOrdersQuery)
-            ->where('status', 'completed')
-            ->sum('total_amount');
-
-        $completedTodayCount = (clone $todaysOrdersQuery)
-            ->where('status', 'completed')
-            ->count();
-
-        $avgTicket = $completedTodayCount > 0
-            ? round(((float) $todaysRevenue) / $completedTodayCount, 2)
-            : 0;
-
-        $pipeline = [];
-        foreach (['pending', 'preparing', 'ready', 'served'] as $status) {
-            $pipeline[$status] = (clone $ordersQuery)
-                ->where('status', $status)
-                ->count();
-        }
+        $pipeline = [
+            'pending' => 0, 'preparing' => 0, 'ready' => 0, 'served' => 0,
+            ...(clone $ordersQuery)->inStatus(['pending', 'preparing', 'ready', 'served'])
+                ->selectRaw('status, COUNT(*) as orders')->groupBy('status')
+                ->toBase()->pluck('orders', 'status')->map(fn ($count) => (int) $count),
+        ];
 
         $openOrdersCount = array_sum($pipeline);
 
@@ -129,7 +78,8 @@ class DashboardService
         |--------------------------------------------------------------------------
         */
 
-        $recentOrders = (clone $ordersQuery)
+        // The kitchen does not need what each order cost.
+        $recentOrders = ! $user->can('take_orders') ? [] : (clone $ordersQuery)
             ->with([
                 'table:id,table_number',
                 'items:id,order_id,name,quantity,notes',
@@ -153,7 +103,8 @@ class DashboardService
                 'table:id,table_number',
                 'items:id,order_id,name,quantity,notes',
             ])
-            ->whereIn('status', ['pending', 'preparing', 'ready'])
+            // Who serves but does not cook needs the orders to carry out, not the ones still cooking.
+            ->inStatus($user->can('use_kitchen_display') ? ['pending', 'preparing', 'ready'] : ['ready'])
             ->orderBy('created_at')
             ->limit(8)
             ->get();
@@ -167,19 +118,15 @@ class DashboardService
         return [
             'todays_order_count' => (int) $todaysOrderCount,
 
-            'todays_revenue' => (float) $todaysRevenue,
-
-            'avg_ticket' => (float) $avgTicket,
-
-            'completed_today_count' => (int) $completedTodayCount,
-
             'open_orders_count' => (int) $openOrdersCount,
 
             'pipeline' => $pipeline,
 
             'active_tables_count' => (int) $activeTablesCount,
 
-            'low_stock_items' => null,
+            'low_stock_items' => $user->can('manage_stock')
+                ? InventoryItem::where('is_active', true)->whereColumn('current_stock', '<=', 'low_stock_threshold')->orderBy('name')->get(['id', 'name'])
+                : [],
 
             'recent_orders' => $recentOrders,
 
@@ -188,12 +135,11 @@ class DashboardService
     }
 
     /**
-     * Base Order query scoped to the current tenant/user.
+     * Base Order query scoped to this user.
      */
-    private function scopedOrders(User $user, int|string $restaurantId): Builder
+    private function scopedOrders(User $user): Builder
     {
-        $query = Order::query()
-            ->where('restaurant_id', $restaurantId);
+        $query = Order::query();
 
         /*
         |--------------------------------------------------------------------------
@@ -201,17 +147,7 @@ class DashboardService
         |--------------------------------------------------------------------------
         */
 
-        if ($user->hasAnyRole(self::BRANCH_ROLES)) {
-            /*
-             * Never allow branch staff without an assigned branch
-             * to see restaurant-wide data.
-             */
-            if (empty($user->branch_id)) {
-                $query->whereRaw('1 = 0');
-
-                return $query;
-            }
-
+        if ($this->branchLimit($user)) {
             $query->where('branch_id', $user->branch_id);
         }
 
@@ -219,12 +155,11 @@ class DashboardService
     }
 
     /**
-     * Base DiningTable query scoped to the current tenant/user.
+     * Base DiningTable query scoped to this user.
      */
-    private function scopedTables(User $user, int|string $restaurantId): Builder
+    private function scopedTables(User $user): Builder
     {
-        $query = DiningTable::query()
-            ->where('restaurant_id', $restaurantId);
+        $query = DiningTable::query();
 
         /*
         |--------------------------------------------------------------------------
@@ -232,17 +167,7 @@ class DashboardService
         |--------------------------------------------------------------------------
         */
 
-        if ($user->hasAnyRole(self::BRANCH_ROLES)) {
-            /*
-             * Never allow branch staff without an assigned branch
-             * to see restaurant-wide table data.
-             */
-            if (empty($user->branch_id)) {
-                $query->whereRaw('1 = 0');
-
-                return $query;
-            }
-
+        if ($this->branchLimit($user)) {
             $query->where('branch_id', $user->branch_id);
         }
 

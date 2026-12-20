@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Purchasing\ReceivePurchaseRequest;
+use App\Http\Requests\Purchasing\ReturnPurchaseRequest;
 use App\Http\Requests\Purchasing\StorePurchasePaymentRequest;
 use App\Http\Requests\Purchasing\StorePurchaseRequest;
 use App\Http\Requests\Purchasing\StoreSupplierRequest;
 use App\Http\Requests\Purchasing\UpdatePurchaseRequest;
 use App\Http\Requests\Purchasing\UpdateSupplierRequest;
+use App\Models\InventoryItem;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\PurchasingService;
@@ -35,6 +38,21 @@ class PurchasingController extends Controller
         return $this->success($this->purchasingService->updateSupplier($supplier, $request->validated()));
     }
 
+    public function statement(Supplier $supplier, Request $request)
+    {
+        $period = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
+        return $this->success($this->purchasingService->statement($supplier, $period['from'], $period['to']));
+    }
+
+    public function prices(InventoryItem $inventoryItem)
+    {
+        return $this->success($this->purchasingService->prices($inventoryItem));
+    }
+
     public function summary()
     {
         return $this->success($this->purchasingService->summary());
@@ -50,15 +68,11 @@ class PurchasingController extends Controller
             'per_page' => $request->query('per_page', $request->query('perPage')),
         ]);
 
-        if (method_exists($purchases, 'total')) {
-            return $this->success($purchases->items(), extra: ['pagination' => [
-                'current_page' => $purchases->currentPage(),
-                'last_page' => $purchases->lastPage(),
-                'total' => $purchases->total(),
-            ]]);
-        }
-
-        return $this->success($purchases);
+        return $this->success($purchases->items(), extra: ['pagination' => [
+            'current_page' => $purchases->currentPage(),
+            'last_page' => $purchases->lastPage(),
+            'total' => $purchases->total(),
+        ]]);
     }
 
     public function store(StorePurchaseRequest $request)
@@ -76,9 +90,19 @@ class PurchasingController extends Controller
         return $this->success($this->purchasingService->updateDraft($purchase, $request->validated()));
     }
 
-    public function receive(Purchase $purchase, Request $request)
+    public function receive(ReceivePurchaseRequest $request, Purchase $purchase)
     {
-        return $this->success($this->purchasingService->receive($purchase, $request->user()));
+        return $this->success($this->purchasingService->receive($purchase, $request->user(), $request->validated()));
+    }
+
+    public function storeReturn(ReturnPurchaseRequest $request, Purchase $purchase)
+    {
+        return $this->success($this->purchasingService->returnGoods($purchase, $request->user(), $request->validated()), 201);
+    }
+
+    public function close(Purchase $purchase)
+    {
+        return $this->success($this->purchasingService->close($purchase));
     }
 
     public function cancel(Purchase $purchase)

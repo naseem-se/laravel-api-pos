@@ -1,52 +1,43 @@
-name: Deploy to Hostinger
+name: Test and release
 
+# Every push is tested. Nothing goes live by itself: press "Run workflow" on the branch main, outside opening hours.
 on:
   push:
-    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Deploy via SSH
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - run: vendor/bin/phpunit
+      - run: bash -n deploy/release.sh
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Release on the server
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.PORT }}
-
+          command_timeout: 30m
           script: |
             set -e
-
             cd domains/nusvitahealth.com/public_html/api.restaurant.pos
-
-            echo "Deploying..."
-
-            git fetch origin main
-            git reset --hard origin/main
-
-            echo "Current commit:"
-            git rev-parse HEAD
-
-            composer install --no-dev --optimize-autoloader
-
-            mkdir -p storage/backups
-
-            mysqldump \
-              -u "${{ secrets.DB_USER }}" \
-              -p'${{ secrets.DB_PASS }}' \
-              "${{ secrets.DB_NAME }}" \
-              > "storage/backups/backup_$(date +%F_%H-%M-%S).sql"
-
-            php artisan migrate --force
-
-            php artisan optimize:clear
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
-
-            php artisan queue:restart
-
-            echo "Deployment completed successfully."
+            git fetch -q origin main
+            # The script of the new version, kept outside the app
+            git show ${{ github.sha }}:deploy/release.sh > ~/restaurantos-release.sh
+            APP="$PWD" bash ~/restaurantos-release.sh ${{ github.sha }}

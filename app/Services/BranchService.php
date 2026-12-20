@@ -5,10 +5,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Branch;
 use App\Models\DiningTable;
-use App\Models\Plan;
-use App\Models\Restaurant;
 use App\Models\User;
-use App\Support\Tenant;
 
 class BranchService
 {
@@ -19,27 +16,11 @@ class BranchService
 
     public function create(array $data): Branch
     {
-        $restaurant = Restaurant::allRestaurants()->find(Tenant::id());
-        // Always read the LIVE plan limit, never a stale denormalized
-        // value — same principle as the Node version's fix: editing a
-        // plan's max_branches in superadmin must take effect
-        // immediately for every restaurant on that plan.
-        $plan = Plan::where('slug', $restaurant->subscription_plan)->first();
-        $maxBranches = $plan?->max_branches ?? 1;
-
-        $currentCount = Branch::count();
-
-        if ($currentCount >= $maxBranches) {
-            throw ApiException::paymentRequired(
-                "Your current plan allows up to {$maxBranches} branch(es). Upgrade your plan to add more."
-            );
-        }
-
         return Branch::create([
             'name' => $data['name'],
             'address' => $data['address'] ?? '',
             'phone' => $data['phone'] ?? '',
-            'is_main_branch' => $currentCount === 0,
+            'is_main_branch' => ! Branch::exists(),
         ]);
     }
 

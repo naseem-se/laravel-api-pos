@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Inventory\AdjustInventoryRequest;
+use App\Http\Requests\Inventory\CountStockRequest;
 use App\Http\Requests\Inventory\StoreInventoryItemRequest;
 use App\Http\Requests\Inventory\UpdateInventoryItemRequest;
 use App\Http\Requests\Inventory\UpdateMenuRecipeRequest;
@@ -22,6 +23,16 @@ class InventoryController extends Controller
     public function summary()
     {
         return $this->success($this->inventoryService->summary());
+    }
+
+    public function expiring()
+    {
+        return $this->success($this->inventoryService->expiring());
+    }
+
+    public function count(CountStockRequest $request)
+    {
+        return $this->success($this->inventoryService->count($request->validated('items'), $request->validated('notes'), $request->user()->id));
     }
 
     public function index(Request $request)
@@ -51,7 +62,7 @@ class InventoryController extends Controller
 
     public function update(UpdateInventoryItemRequest $request, InventoryItem $inventoryItem)
     {
-        return $this->success($this->inventoryService->update($inventoryItem, $request->validated()));
+        return $this->success($this->inventoryService->update($inventoryItem, $request->validated(), $request->user()->id));
     }
 
     public function destroy(InventoryItem $inventoryItem)
@@ -71,6 +82,11 @@ class InventoryController extends Controller
         return $this->success($this->inventoryService->transactions($inventoryItem));
     }
 
+    public function foodCosts()
+    {
+        return $this->success($this->inventoryService->foodCosts());
+    }
+
     public function recipe(MenuItem $menuItem)
     {
         return $this->success($this->inventoryService->recipe($menuItem));
@@ -78,6 +94,6 @@ class InventoryController extends Controller
 
     public function updateRecipe(UpdateMenuRecipeRequest $request, MenuItem $menuItem)
     {
-        return $this->success($this->inventoryService->updateRecipe($menuItem, $request->validated()['items']));
+        return $this->success($this->inventoryService->updateRecipe($menuItem, $request->validated('items'), $request->validated('options')));
     }
 }

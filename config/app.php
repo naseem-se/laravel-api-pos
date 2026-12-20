@@ -67,6 +67,10 @@ return [
 
     'timezone' => 'UTC',
 
+    // Storage stays in UTC. This is the clock on the restaurant's wall, used
+    // for business days, reports and receipts (see App\Support\BusinessTime).
+    'business_timezone' => env('APP_TIMEZONE', 'UTC'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
@@ -122,6 +126,9 @@ return [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    // Where alerts go. Empty: to the owners' own addresses.
+    'alert_email' => env('ALERT_EMAIL'),
 
     'frontend_public_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 

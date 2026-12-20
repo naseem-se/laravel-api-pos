@@ -32,22 +32,46 @@ class MenuItemResource extends JsonResource
             'image_url' => $imageUrl,
             'is_available' => $this->is_available,
             'preparation_time_minutes' => $this->preparation_time_minutes,
+            'station_id' => $this->station_id,
             'category' => $this->whenLoaded('category', fn () => [
                 'id' => $this->category->id,
                 'name' => $this->category->name,
             ]),
-            'modifier_groups' => $this->whenLoaded('modifierGroups', fn () => $this->modifierGroups->map(fn ($group) => [
-                'id' => $group->id,
-                'name' => $group->name,
-                'selection_type' => $group->selection_type,
-                'pricing_mode' => $group->pricing_mode,
-                'is_required' => $group->is_required,
-                'options' => $group->options->map(fn ($opt) => [
-                    'id' => $opt->id,
-                    'name' => $opt->name,
-                    'price_delta' => (float) $opt->price_delta,
+            'serve_days' => $this->serve_days,
+            'serve_from' => $this->serve_from,
+            'serve_to' => $this->serve_to,
+            'modifier_groups' => $this->presentGroups($this->resource),
+            $this->mergeWhen($this->resource->relationLoaded('comboItems') && $this->resource->relationLoaded('category'), fn () => [
+                'serving_text' => $this->servingTimes()?->text(),
+                'is_served_now' => $this->isServedNow(),
+                'is_orderable' => $this->isInStock() && $this->isServedNow(),
+                'combo_items' => $this->comboItems->map(fn ($part) => [
+                    'id' => $part->id,
+                    'menu_item_id' => $part->menu_item_id,
+                    'name' => $part->menuItem->name,
+                    'quantity' => $part->quantity,
+                    'is_available' => $part->menuItem->is_available,
+                    'price' => (float) $part->menuItem->price,
+                    'starting_price' => $part->menuItem->startingPrice(),
+                    'modifier_groups' => $this->presentGroups($part->menuItem),
                 ]),
-            ])),
+            ]),
         ];
+    }
+
+    private function presentGroups($item)
+    {
+        return $item->modifierGroups->map(fn ($group) => [
+            'id' => $group->id,
+            'name' => $group->name,
+            'selection_type' => $group->selection_type,
+            'pricing_mode' => $group->pricing_mode,
+            'is_required' => $group->is_required,
+            'options' => $group->options->map(fn ($opt) => [
+                'id' => $opt->id,
+                'name' => $opt->name,
+                'price_delta' => (float) $opt->price_delta,
+            ]),
+        ]);
     }
 }

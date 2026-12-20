@@ -18,6 +18,8 @@ class UpdatePurchaseRequest extends StorePurchaseRequest
             'items.*.inventory_item_id' => ['required_with:items', 'integer', 'distinct', 'exists:inventory_items,id'],
             'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0'],
             'items.*.unit_cost' => ['required_with:items', 'numeric', 'min:0'],
+            'items.*.unit' => ['nullable', 'string', 'max:30'],
+            'items.*.expires_on' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 }

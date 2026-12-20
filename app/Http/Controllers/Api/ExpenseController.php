@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Purchasing\ExpenseScheduleRequest;
 use App\Http\Requests\Purchasing\StoreExpenseRequest;
 use App\Http\Requests\Purchasing\UpdateExpenseRequest;
 use App\Models\Expense;
+use App\Models\ExpenseSchedule;
 use App\Services\ExpenseService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ExpenseController extends Controller
 {
@@ -28,15 +31,11 @@ class ExpenseController extends Controller
             'per_page' => $request->query('per_page', $request->query('perPage')),
         ]);
 
-        if (method_exists($expenses, 'total')) {
-            return $this->success($expenses->items(), extra: ['pagination' => [
-                'current_page' => $expenses->currentPage(),
-                'last_page' => $expenses->lastPage(),
-                'total' => $expenses->total(),
-            ]]);
-        }
-
-        return $this->success($expenses);
+        return $this->success($expenses->items(), extra: ['pagination' => [
+            'current_page' => $expenses->currentPage(),
+            'last_page' => $expenses->lastPage(),
+            'total' => $expenses->total(),
+        ]]);
     }
 
     public function summary(Request $request)
@@ -56,6 +55,49 @@ class ExpenseController extends Controller
 
     public function destroy(Expense $expense, Request $request)
     {
-        return $this->success($this->expenseService->void($expense, $request->user()));
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']]);
+
+        return $this->success($this->expenseService->void($expense, $request->user(), $data['reason']));
+    }
+
+    public function history(Expense $expense)
+    {
+        return $this->success($this->expenseService->history($expense));
+    }
+
+    public function receipt(Expense $expense)
+    {
+        abort_unless($expense->receipt_path && Storage::disk('local')->exists($expense->receipt_path), 404, 'This expense has no receipt.');
+
+        return Storage::disk('local')->response($expense->receipt_path, headers: ['X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function storeReceipt(Expense $expense, Request $request)
+    {
+        $request->validate(['receipt' => ['required', 'file', 'mimes:jpeg,jpg,png,webp,pdf', 'max:5120']]); // 5 MB
+
+        return $this->success($this->expenseService->attachReceipt($expense, $request->file('receipt')));
+    }
+
+    public function schedules()
+    {
+        return $this->success($this->expenseService->schedules());
+    }
+
+    public function storeSchedule(ExpenseScheduleRequest $request)
+    {
+        return $this->success($this->expenseService->createSchedule($request->validated(), $request->user()), 201);
+    }
+
+    public function updateSchedule(ExpenseScheduleRequest $request, ExpenseSchedule $expenseSchedule)
+    {
+        return $this->success($this->expenseService->updateSchedule($expenseSchedule, $request->validated()));
+    }
+
+    public function toggleSchedule(Request $request, ExpenseSchedule $expenseSchedule)
+    {
+        $data = $request->validate(['is_active' => ['required', 'boolean']]);
+
+        return $this->success($this->expenseService->toggleSchedule($expenseSchedule, (bool) $data['is_active']));
     }
 }

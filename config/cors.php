@@ -19,7 +19,7 @@ return [
 
     'exposed_headers' => [],
 
-    'max_age' => 0,
+    'max_age' => 7200, // seconds a browser need not ask again: without it every request from another address is sent twice
 
     'supports_credentials' => false,
 ];

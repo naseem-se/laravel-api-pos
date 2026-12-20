@@ -73,6 +73,17 @@ All commands below are for bash. On Windows, open Git Bash. With XAMPP, first ru
 
 7. **Set up the nightly backup** before you enter real data: see [Backups](backups.md). Then set up [alerts by email](monitoring.md).
 
+## Screens on Vercel
+
+The screens can also run on Vercel, with only the API on your own server. People then open the address at Vercel.
+
+1. On the server, do not put the `frontend` folder next to `backend`. The release script then leaves the screens out.
+2. In `.env` on the server, set `APP_URL` to the address of the API and `FRONTEND_URL` to the address of the screens, with `https://` and without a slash at the end. No other site may call the API.
+3. At Vercel, in the settings of the project, set `VITE_API_BASE_URL` to the address of the API with `/api/v1` at the end.
+4. **Publish the API first, then the screens.** Vercel publishes `main` of the frontend as soon as it changes, and new screens do not work with an older API.
+
+The front page of the API address then answers 404. That is correct.
+
 ## Update to a new version
 
 Do this outside opening hours. Guests and staff see "RestaurantOS is being updated" for a few minutes.

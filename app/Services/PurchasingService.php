@@ -538,6 +538,10 @@ class PurchasingService
                 'line_total' => $lineTotal,
             ];
         }
+        // Purchase totals are stored up to 9,999,999,999.99 (BUG-005).
+        if ($subtotal > 999_999_999) {
+            throw ApiException::badRequest('This purchase is too large. Split it into smaller purchases.');
+        }
 
         return [$lines, round($subtotal, 2)];
     }

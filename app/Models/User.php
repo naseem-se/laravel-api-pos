@@ -45,6 +45,12 @@ class User extends Authenticatable
         return $this->belongsTo(Branch::class);
     }
 
+    // The location this person works in. The owner, and anyone not assigned, works in all of them.
+    public function locationLimit(): ?int
+    {
+        return $this->hasRole('owner') ? null : $this->branch_id;
+    }
+
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new CustomResetPasswordNotification($token));

@@ -11,7 +11,7 @@ class StorePurchasePaymentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'amount' => ['required', 'numeric', 'gt:0'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:99999999', 'decimal:0,2'],
             'method' => ['required', 'in:cash,bank_transfer,card,other,supplier_credit'],
             // Money the supplier gave back, or a payment entered wrongly.
             'is_refund' => ['nullable', 'boolean'],

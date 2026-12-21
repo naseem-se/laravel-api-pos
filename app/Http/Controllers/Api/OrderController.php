@@ -39,6 +39,9 @@ class OrderController extends Controller
             'sort' => $request->query('sort'),
         ];
 
+        if ($location = $request->user()->locationLimit()) {
+            $filters['branch_id'] = $location;
+        }
         $orders = $this->orderService->list($filters);
 
         // Past a thousand or so more orders the count stops, so the total is "at least".

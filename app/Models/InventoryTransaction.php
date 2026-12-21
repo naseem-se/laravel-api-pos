@@ -10,7 +10,7 @@ class InventoryTransaction extends Model
     protected $fillable = [
         'inventory_item_id', 'branch_id', 'type', 'reason',
         'quantity_change', 'unit_cost', 'balance_after', 'expires_on', 'quantity_left', 'reference_type',
-        'reference_id', 'notes', 'created_by_user_id',
+        'reference_id', 'notes', 'created_by_user_id', 'idempotency_key',
     ];
 
     protected function casts(): array

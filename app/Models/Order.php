@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StaysInItsLocation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Order extends Model
 {
+    use StaysInItsLocation;
+
     // The state machine, in one place — every legal transition. This
     // is the direct equivalent of the Node build's ORDER_STATUS_FLOW
     // constant; both the service (enforcement) and any future

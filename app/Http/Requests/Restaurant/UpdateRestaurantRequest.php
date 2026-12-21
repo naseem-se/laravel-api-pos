@@ -12,10 +12,10 @@ class UpdateRestaurantRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'address' => ['nullable', 'string'],
+            'address' => ['nullable', 'string', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:50'],
             'contact_email' => ['nullable', 'email', 'max:255'],
-            'logo_url' => ['nullable', 'string'],
+            'logo_url' => ['nullable', 'string', 'max:255', 'regex:#^(https?://|/)#i'],
 
             'tax_rate_percent' => ['sometimes', 'numeric', 'decimal:0,4', 'min:0', 'max:100'],
             'tax_after_discount' => ['sometimes', 'boolean'],

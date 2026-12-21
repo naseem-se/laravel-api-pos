@@ -15,9 +15,11 @@ class GuestOrderController extends Controller
 
     public function __construct(protected GuestOrderService $guestOrders) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        return $this->success($this->guestOrders->waiting()->map(fn ($waiting) => [
+        $location = $request->user()->locationLimit();
+
+        return $this->success($this->guestOrders->waiting()->filter(fn ($waiting) => ! $location || in_array($waiting->table->branch_id, [$location, null]))->values()->map(fn ($waiting) => [
             ...$waiting->only(['id', 'customer_name', 'notes', 'lines', 'total_amount', 'created_at']),
             'table_number' => $waiting->table->table_number,
             'branch_id' => $waiting->table->branch_id,

@@ -14,7 +14,7 @@ class DashboardService
 {
     private function branchLimit(User $user): ?int
     {
-        return $user->hasRole('owner') ? null : $user->branch_id;
+        return $user->locationLimit();
     }
 
     /**

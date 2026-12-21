@@ -108,13 +108,13 @@ class OrderIntegrityTest extends TestCase
     {
         $shop = $this->makeRestaurant();
         foreach (range(1, 60) as $i) {
-            Order::create(['order_number' => "X-$i", 'order_type' => 'takeaway', 'status' => $i <= 55 ? 'completed' : 'pending', 'subtotal_amount' => 1, 'total_amount' => 1]);
+            Order::create(['order_number' => 1000 + $i, 'order_type' => 'takeaway', 'status' => $i <= 55 ? 'completed' : 'pending', 'subtotal_amount' => 1, 'total_amount' => 1]);
         }
         $owner = $shop['users']['owner'];
 
         $this->assertCount(50, $this->as($owner, 'GET', 'orders')->assertOk()->json('data'));
         $open = $this->as($owner, 'GET', 'orders?status=pending,preparing,ready&sort=oldest')->assertOk();
-        $this->assertSame(['X-56', 'X-57', 'X-58', 'X-59', 'X-60'], array_column($open->json('data'), 'order_number'));
+        $this->assertEquals([1056, 1057, 1058, 1059, 1060], array_column($open->json('data'), 'order_number'));
     }
 
     public function test_an_order_with_options_can_be_read_back_and_edited(): void

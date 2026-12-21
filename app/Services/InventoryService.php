@@ -164,7 +164,12 @@ class InventoryService
 
     public function adjust(InventoryItem $item, array $data, ?int $userId): InventoryItem
     {
+        // The same key again changes nothing (BUG-010); the stock row lock makes a parallel repeat wait.
         return DB::transaction(function () use ($item, $data, $userId) {
+            InventoryItem::query()->lockForUpdate()->find($item->id);
+            if (isset($data['idempotency_key']) && InventoryTransaction::where('idempotency_key', $data['idempotency_key'])->exists()) {
+                return $item->fresh()->loadCount('menuItems');
+            }
             $isAdding = $data['direction'] === 'add';
             $unit = $data['unit'] ?? null;
             $quantity = Units::toStock($item, (float) $data['quantity'], $unit) * ($isAdding ? 1 : -1);
@@ -187,7 +192,7 @@ class InventoryService
                 $data['notes'] ?? null,
                 $userId,
                 $branchId,
-                $isAdding ? ['expires_on' => $data['expires_on'] ?? null] : ['reason' => $type === 'wastage' ? $data['reason'] : null],
+                [...($isAdding ? ['expires_on' => $data['expires_on'] ?? null] : ['reason' => $type === 'wastage' ? $data['reason'] : null]), 'idempotency_key' => $data['idempotency_key'] ?? null],
             );
 
             return $item->fresh()->loadCount('menuItems');

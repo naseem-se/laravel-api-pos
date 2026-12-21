@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Order\HoldOrderRequest;
+use Illuminate\Http\Request;
 use App\Models\HeldOrder;
 use App\Services\HeldOrderService;
 use App\Traits\ApiResponse;
@@ -14,9 +15,9 @@ class HeldOrderController extends Controller
 
     public function __construct(protected HeldOrderService $heldOrderService) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        return $this->success($this->heldOrderService->list());
+        return $this->success($this->heldOrderService->list($request->user()));
     }
 
     public function store(HoldOrderRequest $request)

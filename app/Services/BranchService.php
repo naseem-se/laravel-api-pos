@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Models\Branch;
 use App\Models\DiningTable;
+use App\Models\Order;
 use App\Models\User;
 
 class BranchService
@@ -33,6 +34,14 @@ class BranchService
 
     public function delete(Branch $branch): void
     {
+        if ($branch->is(Branch::main())) {
+            throw ApiException::conflict('The main location cannot be deleted.');
+        }
+        // Orders keep their location for the reports and the receipts.
+        if (Order::where('branch_id', $branch->id)->exists()) {
+            throw ApiException::conflict('This location has orders, so it cannot be deleted. Keep it, or rename it.');
+        }
+
         $tableCount = DiningTable::where('branch_id', $branch->id)->count();
         $staffCount = User::where('branch_id', $branch->id)->count();
 

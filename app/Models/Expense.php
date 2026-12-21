@@ -25,7 +25,7 @@ class Expense extends Model
         'branch_id', 'created_by_user_id', 'category',
         'description', 'vendor', 'amount', 'payment_method', 'reference',
         'expense_date', 'is_recurring', 'is_void', 'voided_at', 'voided_by_user_id', 'notes',
-        'expense_schedule_id', 'scheduled_for', 'receipt_path', 'void_reason',
+        'expense_schedule_id', 'scheduled_for', 'receipt_path', 'void_reason', 'idempotency_key',
     ];
 
     protected function casts(): array

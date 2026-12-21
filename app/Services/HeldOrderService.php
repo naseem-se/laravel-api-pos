@@ -14,10 +14,10 @@ class HeldOrderService
 {
     protected const RELATIONS = ['user:id,name', 'table:id,table_number'];
 
-    public function list()
+    public function list(?User $user = null)
     {
         // shortcut: the newest 100, add pages if a restaurant ever holds more at once.
-        return HeldOrder::with(self::RELATIONS)->latest('id')->limit(100)->get();
+        return HeldOrder::with(self::RELATIONS)->visibleTo($user)->latest('id')->limit(100)->get();
     }
 
     // Sending the same key again returns the first one, so a double tap holds one order.

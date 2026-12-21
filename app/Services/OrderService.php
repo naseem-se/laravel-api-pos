@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\Gate;
 
 class OrderService
 {
+    private const MAX_SUBTOTAL = 9_999_999;
+
     protected const DETAIL_RELATIONS = [
         'items.modifiers', 'items.combo', 'customer', 'table:id,table_number', 'branch:id,name',
         'placedBy:id,name', 'statusHistory', 'payments', 'splitFrom:id,order_number', 'mergedInto:id,order_number',
@@ -113,20 +115,46 @@ class OrderService
         $existing = fn () => $key ? Order::with(self::DETAIL_RELATIONS)->where('idempotency_key', $key)->first() : null;
 
         if ($order = $existing()) {
-            return $order;
+            return $this->sameOrder($order, $data['items']);
         }
 
+        $customer = $this->customerService->forPhone($data['customer_phone'] ?? null, $data['customer_name'] ?? null);
         try {
-            return $this->place([...$data, ...$this->customerOf($data)], $user);
-        } catch (UniqueConstraintViolationException $e) {
-            return $existing() ?? throw $e;
+            return $this->place([...$data, 'customer_id' => $customer?->id, 'customer_name' => $data['customer_name'] ?? $customer?->name], $user);
+        } catch (\Throwable $e) {
+            // A refused order leaves no new customer behind (BUG-008).
+            if ($customer?->wasRecentlyCreated && ! Order::where('customer_id', $customer->id)->exists()) {
+                $customer->delete();
+            }
+            if ($e instanceof UniqueConstraintViolationException && $order = $existing()) {
+                return $this->sameOrder($order, $data['items']);
+            }
+            throw $e;
         }
+    }
+
+    // The same key with other dishes or amounts is a different order, not a retry (BUG-012).
+    protected function sameOrder(Order $order, array $items): Order
+    {
+        $sent = collect($items)->groupBy('menu_item_id')->map->sum('quantity')->sortKeys()->all();
+        $kept = $order->items->whereNull('order_combo_id')->map->only('menu_item_id', 'quantity')
+            ->concat($order->combos->map->only('menu_item_id', 'quantity'))
+            ->groupBy('menu_item_id')->map->sum('quantity')->sortKeys()->all();
+        if ($sent != $kept) {
+            throw ApiException::conflict('This order key was already used for another order. Refresh and try again.');
+        }
+
+        return $order;
     }
 
     protected function place(array $data, User $user): Order
     {
         // Retried on deadlock: two orders can lock the same ingredients in a different order.
         return DB::transaction(function () use ($data, $user) {
+            // Locked: a customer being deleted right now finishes first (BUG-027).
+            if ($data['customer_id'] && ! Customer::query()->lockForUpdate()->find($data['customer_id'])) {
+                throw ApiException::conflict('This customer was just removed. Place the order again.');
+            }
             if (isset($data['held_order_id'])) {
                 $this->heldOrderService->take($data['held_order_id']);
             }
@@ -141,7 +169,11 @@ class OrderService
                 }
             }
 
-            $branchId = $this->resolveBranchId($data['branch_id'] ?? null, $table);
+            $location = $user->locationLimit();
+            $branchId = $this->resolveBranchId($data['branch_id'] ?? $location, $table);
+            if ($location && $branchId !== $location) {
+                throw ApiException::forbidden('That table or location belongs to another location.');
+            }
 
             [$orderItems, $subtotalAmount] = $this->buildOrderItems($data['items']);
 
@@ -768,6 +800,11 @@ class OrderService
             $subtotalAmount += $subtotal;
         }
 
+        // Orders store totals up to 99,999,999.99; keep room for tax and the delivery fee (BUG-003).
+        if ($subtotalAmount > self::MAX_SUBTOTAL) {
+            throw ApiException::badRequest('This order is too large. Split it into smaller orders.');
+        }
+
         return [$orderItems, round($subtotalAmount, 2)];
     }
 
@@ -894,7 +931,8 @@ class OrderService
             }
         }
 
-        return $effectiveBase + $additiveTotal;
+        // Options may lower the price, never below nothing.
+        return max(0, $effectiveBase + $additiveTotal);
     }
 
     protected function resolveBranchId(?int $requestedId, ?DiningTable $table): int

@@ -30,10 +30,10 @@ class StoreMenuItemRequest extends FormRequest
             'menu_category_id' => ['required', 'integer', 'exists:menu_categories,id'],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'image_url' => ['nullable', 'string'],
+            'price' => ['required', 'numeric', 'min:0', 'max:999999', 'decimal:0,2'],
+            'image_url' => ['nullable', 'string', 'max:255', 'regex:#^(https?://|/)#i'],
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
-            'preparation_time_minutes' => ['nullable', 'integer', 'min:0'],
+            'preparation_time_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
             ...ServingTimes::rules(),
 
             // Two dishes of one kind can be two rows, so each gets its own choices.
@@ -51,7 +51,7 @@ class StoreMenuItemRequest extends FormRequest
             'modifier_groups.*.options' => ['required_with:modifier_groups', 'array', 'min:1'],
             'modifier_groups.*.options.*.id' => ['nullable', 'integer'],
             'modifier_groups.*.options.*.name' => ['required', 'string', 'max:255'],
-            'modifier_groups.*.options.*.price_delta' => ['required', 'numeric'],
+            'modifier_groups.*.options.*.price_delta' => ['required', 'numeric', 'between:-999999,999999', 'decimal:0,2'],
 
         ];
     }
@@ -60,6 +60,17 @@ class StoreMenuItemRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             foreach ($this->input('modifier_groups', []) as $index => $group) {
+                foreach ($group['options'] ?? [] as $o => $option) {
+                    $delta = $option['price_delta'] ?? 0;
+                    if (! is_numeric($delta)) {
+                        continue;
+                    }
+                    if (($group['pricing_mode'] ?? null) === 'override' && $delta < 0) {
+                        $validator->errors()->add("modifier_groups.{$index}.options.{$o}.price_delta", "'{$option['name']}': the price cannot be below 0.");
+                    } elseif (is_numeric($this->input('price')) && $this->input('price') + $delta < 0) {
+                        $validator->errors()->add("modifier_groups.{$index}.options.{$o}.price_delta", "'{$option['name']}' cannot take off more than the dish costs.");
+                    }
+                }
                 if (($group['pricing_mode'] ?? null) === 'override' && ($group['selection_type'] ?? null) === 'multiple') {
                     $validator->errors()->add(
                         "modifier_groups.{$index}",

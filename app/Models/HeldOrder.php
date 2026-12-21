@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\StaysInItsLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** A cart put aside to finish later. Placing the order removes it. */
 class HeldOrder extends Model
 {
+    use StaysInItsLocation;
+
     protected $fillable = [
         'user_id', 'branch_id', 'table_id', 'customer_name', 'customer_phone', 'delivery_address', 'delivery_fee', 'notes', 'items', 'idempotency_key',
     ];

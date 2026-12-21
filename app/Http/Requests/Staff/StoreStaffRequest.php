@@ -22,7 +22,7 @@ class StoreStaffRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', 'max:72'],
             'role' => ['required', Rule::in(Permissions::STAFF_ROLES)],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ];

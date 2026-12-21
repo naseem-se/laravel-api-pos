@@ -24,7 +24,7 @@ class UpdateStaffRequest extends FormRequest
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($staffId)],
-            'password' => ['nullable', 'string', 'min:8'], // for someone who forgot theirs
+            'password' => ['nullable', 'string', 'min:8', 'max:72'], // for someone who forgot theirs
             'role' => ['sometimes', 'required', Rule::in(Permissions::STAFF_ROLES)],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
         ];

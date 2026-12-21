@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,8 +20,15 @@ class DropRestaurantColumnsTest extends TestCase
     {
         parent::setUp();
         $before = array_filter(glob(database_path('migrations/*.php')), fn ($file) => basename($file) < basename(self::UPDATE));
+        Artisan::call('db:wipe'); // a MariaDB test database keeps the newest tables from the other tests
         Artisan::call('migrate', ['--path' => array_values($before), '--realpath' => true]);
         DB::table('restaurants')->insert(['id' => 1, 'name' => 'Cafe', 'slug' => 'cafe']);
+    }
+
+    protected function tearDown(): void
+    {
+        RefreshDatabaseState::$migrated = false; // the next test builds the newest tables, with its seed
+        parent::tearDown();
     }
 
     private function user(string $email, ?int $restaurant, string $role): User
@@ -43,7 +51,7 @@ class DropRestaurantColumnsTest extends TestCase
         (require base_path(self::UPDATE))->up();
         (require base_path(self::UPDATE))->up(); // again, as after a power cut
 
-        foreach (Schema::getTableListing() as $table) {
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), false) as $table) { // not other databases on the same server
             $this->assertFalse(Schema::hasColumn($table, 'restaurant_id'), $table);
         }
         $this->assertFalse(Schema::hasTable('plans'));

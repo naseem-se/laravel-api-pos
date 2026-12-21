@@ -265,4 +265,22 @@ class MenuTest extends TestCase
             'items' => array_map(fn ($id, $line) => ['menu_item_id' => $id, 'quantity' => $line[0], 'selected_modifiers' => $line[1]], array_keys($lines), $lines), ...$extra,
         ]);
     }
+
+    public function test_an_option_cannot_make_a_dish_cost_less_than_nothing(): void
+    {
+        $owner = $this->shop['users']['owner'];
+        $dish = fn ($mode, $delta) => $this->as($owner, 'POST', 'menu-items', ['name' => 'Tea', 'category_id' => $this->shop['burger']->menu_category_id, 'price' => 100,
+            'modifier_groups' => [['name' => 'Size', 'selection_type' => 'single', 'pricing_mode' => $mode, 'is_required' => false, 'options' => [['name' => 'Odd', 'price_delta' => $delta]]]]]);
+
+        $dish('additive', -250)->assertUnprocessable();
+        $dish('override', -1)->assertUnprocessable();
+        $made = $dish('additive', -40)->assertCreated();
+
+        // The dish gets cheaper later: the option still cannot take the line below 0.
+        MenuItem::find($made->json('data.id'))->update(['price' => 10]);
+        $group = $made->json('data.modifier_groups.0');
+        $this->placeOrder($this->shop, ['items' => [['menu_item_id' => $made->json('data.id'), 'quantity' => 2,
+            'selected_modifiers' => [['group_id' => $group['id'], 'option_id' => $group['options'][0]['id']]]]]])
+            ->assertCreated()->assertJsonPath('data.total_amount', 0);
+    }
 }

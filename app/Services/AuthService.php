@@ -51,8 +51,12 @@ class AuthService
         $user = User::where('email', $email)->first();
 
         if (! $user || ! $user->is_active || ! Hash::check($password, $user->password)) {
+            if ($user) {
+                AuditLog::record('sign_in_failed', $user);
+            }
             throw ApiException::unauthorized('Invalid credentials');
         }
+        AuditLog::record('signed_in', $user);
 
         $user->update(['last_login_at' => now()]);
         $user->load('branch');
@@ -75,7 +79,14 @@ class AuthService
 
     public function sendPasswordResetLink(string $email): void
     {
-        Password::sendResetLink(['email' => $email]);
+        // After the answer is sent: same reply and time for known and unknown emails; a mail failure is logged, not shown.
+        dispatch(function () use ($email) {
+            try {
+                Password::sendResetLink(['email' => $email]);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        })->afterResponse();
     }
 
     public function resetPassword(string $email, string $token, string $newPassword): void
@@ -85,6 +96,7 @@ class AuthService
             function (User $user, string $password) {
                 $user->update(['password' => $password]);
                 $user->tokens()->delete();
+                AuditLog::record('password_reset', $user);
             }
         );
 

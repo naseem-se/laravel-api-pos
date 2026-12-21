@@ -21,7 +21,7 @@ class TableController extends Controller
     {
         $tables = $this->tableService->list(
             status: $request->query('status'),
-            branchId: $request->query('branch_id'),
+            branchId: $request->user()->locationLimit() ?? $request->query('branch_id'),
         );
 
         return $this->success(TableResource::collection($tables), extra: ['count' => $tables->count()]);

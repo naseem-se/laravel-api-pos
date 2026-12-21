@@ -17,9 +17,9 @@ class StoreInventoryItemRequest extends FormRequest
             'unit' => ['required', 'string', 'max:30'],
             'purchase_unit' => ['nullable', 'string', 'max:30', 'required_with:units_per_purchase_unit', 'different:unit'],
             'units_per_purchase_unit' => ['nullable', 'numeric', 'min:0.0001', 'max:999999', 'required_with:purchase_unit'],
-            'current_stock' => ['nullable', 'numeric', 'min:0'],
-            'low_stock_threshold' => ['required', 'numeric', 'min:0'],
-            'cost_per_unit' => ['required', 'numeric', 'min:0'],
+            'current_stock' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'low_stock_threshold' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'cost_per_unit' => ['required', 'numeric', 'min:0', 'max:99999999'],
         ];
     }
 

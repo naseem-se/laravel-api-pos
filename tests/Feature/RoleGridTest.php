@@ -42,7 +42,7 @@ class RoleGridTest extends TestCase
         '#^(POST orders/\{order\}/payments|PATCH orders/\{order\}/cancel)$#' => self::TILL,
         '#^(POST orders(/\{order\}/(split|merge))?|PATCH orders/\{order\}/(table|priority|customer|delivery)|PUT orders/\{order\}/items|\w+ held-orders.*|\w+ guest-orders.*|PATCH tables/\{table\}/(status|join))$#' => self::SELLERS,
         '#^GET customers/lookup$#' => self::SELLERS,
-        '#^PATCH menu-items/\{menu_item\}/availability$#' => self::TILL,
+        '#^PATCH menu-items/\{menu_item\}/availability$#' => self::BOSSES,
         '#^\w+ shifts#' => self::TILL,
         '#^\w+ (menu-|stations|uploads/|tables|inventory/|suppliers|purchases|expenses|reports/|customers)#' => self::BOSSES,
         '#^\w+ (staff|branches|restaurants/me|system/health)#' => ['owner'],

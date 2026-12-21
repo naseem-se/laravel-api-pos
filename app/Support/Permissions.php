@@ -25,7 +25,7 @@ final class Permissions
         'cancel_started_orders' => ['owner', 'manager'],
         'refund_orders' => ['owner', 'manager'],
         'oversee_drawers' => ['owner', 'manager'],
-        'mark_sold_out' => ['owner', 'manager', 'cashier'],
+        'mark_sold_out' => ['owner', 'manager'], // on the Menu page; cashiers have no such screen (BUG-026)
         'manage_customers' => ['owner', 'manager'],
         'manage_menu' => ['owner', 'manager'],
         'manage_tables' => ['owner', 'manager'],

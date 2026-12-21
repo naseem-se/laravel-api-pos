@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         
         $middleware->api(append: [
             ConvertEmptyStringsToNull::class,
+            \App\Http\Middleware\CheckListFilters::class,
         ]);
 
 

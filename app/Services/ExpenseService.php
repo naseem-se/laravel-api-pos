@@ -10,6 +10,7 @@ use App\Models\ExpenseSchedule;
 use App\Models\User;
 use App\Support\BusinessTime;
 use Carbon\CarbonInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -140,12 +141,16 @@ class ExpenseService
     public function create(array $data, User $user): Expense
     {
         $data['branch_id'] = $this->validBranchId($data['branch_id'] ?? null);
+        // The same key again returns the first expense (BUG-011).
+        $existing = fn () => isset($data['idempotency_key']) ? Expense::where('idempotency_key', $data['idempotency_key'])->first() : null;
 
-        return Expense::create([
-            ...$data,
-            'created_by_user_id' => $user->id,
-            'is_void' => false,
-        ])->load(['branch:id,name', 'createdBy:id,name']);
+        try {
+            $expense = $existing() ?? Expense::create([...$data, 'created_by_user_id' => $user->id, 'is_void' => false]);
+        } catch (UniqueConstraintViolationException $e) {
+            $expense = $existing() ?? throw $e;
+        }
+
+        return $expense->load(['branch:id,name', 'createdBy:id,name']);
     }
 
     public function update(Expense $expense, array $data): Expense

@@ -20,7 +20,6 @@ class UpdateCategoryRequest extends FormRequest
             'display_order' => ['nullable', 'integer', 'min:0'],
             'station_id' => ['nullable', 'integer', 'exists:stations,id'],
             ...ServingTimes::rules(),
-            'is_active' => ['nullable', 'boolean'],
         ];
     }
 }
